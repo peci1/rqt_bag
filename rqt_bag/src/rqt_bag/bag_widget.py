@@ -33,9 +33,11 @@ import time
 from ament_index_python import get_resource
 
 from python_qt_binding import loadUi
-from python_qt_binding.QtCore import qDebug, Qt, qWarning, Signal
+from python_qt_binding.QtCore import qDebug, QSettings, Qt, qWarning, Signal
 from python_qt_binding.QtGui import QIcon, QResizeEvent
 from python_qt_binding.QtWidgets import QFileDialog, QGraphicsView, QWidget
+from qt_gui.settings import Settings
+from qt_gui.settings_proxy import SettingsProxy
 
 from rclpy import logging
 
@@ -78,6 +80,12 @@ class BagWidget(QWidget):
         loadUi(ui_file, self, {'BagGraphicsView': BagGraphicsView})
 
         self.setObjectName('BagWidget')
+
+        qsettings = QSettings(
+            QSettings.Format.IniFormat, QSettings.Scope.UserScope, 'ros.org', 'rqt_gui')
+        settings = Settings(SettingsProxy(qsettings), 'plugin_manager')
+        self._bag_index_settings = (
+            settings.get_settings('discovery_data').get_settings('rqt_bag_index'))
 
         self._timeline = BagTimeline(context, publish_clock)
         self.graphics_view.setScene(self._timeline)
@@ -298,7 +306,7 @@ class BagWidget(QWidget):
         # self.progress_bar.setTextVisible(True)
 
         try:
-            bag = Rosbag2(filename)
+            bag = Rosbag2(filename, index_cache_settings=self._bag_index_settings)
         except Exception as e:
             qWarning("Loading '%s' failed due to: %s" % (filename.encode(errors='replace'), e))
             self.set_status_text.emit("Loading '%s' failed due to: %s" % (filename, e))
